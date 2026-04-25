@@ -1,6 +1,8 @@
 import cv2
 import mediapipe as mp
 import numpy as np
+import csv
+import time
 
 # Initialize mediapipe
 mp_face_mesh = mp.solutions.face_mesh
@@ -17,6 +19,18 @@ LEFT_IRIS = [474, 475, 476, 477]
 RIGHT_IRIS = [469, 470, 471, 472]
 
 cap = cv2.VideoCapture(0)
+
+# ================= RECORDING SETUP =================
+recording = False
+out = None
+fourcc = cv2.VideoWriter_fourcc(*'mp4v')  # FIXED codec
+fps = 20
+frame_size = (1000, 600)
+
+# ================= CSV DATA SAVE =================
+data_file = open('eye_data.csv', 'w', newline='')
+writer = csv.writer(data_file)
+writer.writerow(["X", "Y"])
 
 # Wave storage
 history_len = 200
@@ -95,6 +109,9 @@ while True:
             x_history.append(norm_x)
             y_history.append(norm_y)
 
+            # Save data
+            writer.writerow([norm_x, norm_y])
+
             if len(x_history) > history_len:
                 x_history.pop(0)
                 y_history.pop(0)
@@ -123,7 +140,6 @@ while True:
     frame_resized = cv2.resize(frame, (700, 600))
     canvas[0:600, 0:700] = frame_resized
 
-    # Graph sizes
     graph_h = 300
     graph_w = 300
 
@@ -169,12 +185,43 @@ while True:
     canvas[0:300, 700:1000] = graph_x
     canvas[300:600, 700:1000] = graph_y
 
+    # Recording indicator
+    if recording:
+        cv2.circle(canvas, (950, 50), 10, (0, 0, 255), -1)
+        cv2.putText(canvas, "REC", (900, 55),
+                    cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0,0,255), 2)
+
     # Show dashboard
     cv2.imshow("Eye Tracking Dashboard", canvas)
 
+    # Save video
+    if recording and out is not None:
+        out.write(canvas)
+
     key = cv2.waitKey(1)
+
+    # Toggle recording
+    if key == ord('r'):
+        recording = not recording
+        if recording:
+            filename = f"eye_tracking_{int(time.time())}.mp4"
+            print("Recording Started:", filename)
+            out = cv2.VideoWriter(filename, fourcc, fps, frame_size)
+
+            if not out.isOpened():
+                print("ERROR: VideoWriter failed to open!")
+        else:
+            print("Recording Stopped")
+            out.release()
+
     if key == 27 or key == ord('q'):
         break
 
+# Cleanup
 cap.release()
+
+if out is not None:
+    out.release()
+
+data_file.close()
 cv2.destroyAllWindows()
