@@ -1,4 +1,5 @@
 *.mp4
+!eye_tracking_Output.mp4
 *.avi
 *.csv
 *.exe
